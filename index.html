@@ -467,7 +467,7 @@ details.advanced summary{cursor:pointer;font-weight:850;color:#315477}
     <div class="row">
       <div>
         <label>Model AI soạn lại</label>
-        <input id="rewriteModel" value="gemini-3.7-flash" list="textModelList"><datalist id="textModelList"><option value="gemini-3.7-flash"><option value="gemini-3.6-flash"><option value="gemini-3.5-flash-lite"><option value="gemini-3.8-flash"></datalist><div class="small">Không dùng gemini-2.5 (Google đã ngừng cấp cho tài khoản mới). Ứng dụng tự dự phòng sang 3.5 Flash-Lite / 3.6 Flash.</div>
+        <input id="rewriteModel" value="gemini-3.8-flash" list="textModelList"><datalist id="textModelList"><option value="gemini-3.8-flash">Mới nhất — khuyên dùng</option><option value="gemini-4-argon">Gemini 4 — suy luận sâu, chậm/đắt hơn</option><option value="gemini-3.5-flash-lite">Nhanh, tiết kiệm</option></datalist><div class="small">Mặc định <b>gemini-3.8-flash</b> (Flash mới nhất). Lỗi sẽ tự dự phòng 3.7 → 3.6 → 3.5 Flash-Lite. Không dùng dòng 2.5 (Google ngừng cấp cho tài khoản mới).</div>
       </div>
       <div>
         <label>Model Text-to-Speech</label>
@@ -577,7 +577,9 @@ details.advanced summary{cursor:pointer;font-weight:850;color:#315477}
     el.textContent = msg;
   }
   // Gemini 1.x/2.x text models are closed to new users: migrate saved settings to 3.7 Flash.
-  function currentTextModel(m){m=String(m||'').trim();return !m||/^gemini-(1|2)\./.test(m)?'gemini-3.7-flash':m;}
+  // Newest stable Flash for text (Dec 2026). Old defaults (1.x, 2.x, 3.5-3.7 Flash) auto-upgrade.
+  const LATEST_TEXT_MODEL='gemini-3.8-flash';
+  function currentTextModel(m){m=String(m||'').trim();return !m||/^gemini-(1|2)\./.test(m)||/^gemini-3\.(5|6|7)-flash$/.test(m)?LATEST_TEXT_MODEL:m;}
   function escPath(p){ return (p||'ideco_ai_voice_studio/settings').replace(/^\/+|\/+$/g,''); }
   function normalizeDbUrl(u){ return (u||'').trim().replace(/\/+$/,''); }
 
@@ -648,7 +650,7 @@ details.advanced summary{cursor:pointer;font-weight:850;color:#315477}
       geminiKeys:keys,
       firebaseUrl:FIREBASE_DATABASE_URL,
       firebasePath:escPath($('firebasePath').value),
-      rewriteModel:$('rewriteModel').value.trim() || 'gemini-3.7-flash',
+      rewriteModel:currentTextModel($('rewriteModel').value),
       ttsModel:$('ttsModel')?.value || 'gemini-3.8-flash-tts',
       kieModel:selectedKieModel(),
       customVoices,
@@ -696,7 +698,7 @@ details.advanced summary{cursor:pointer;font-weight:850;color:#315477}
       geminiKeys:runtimeKeys,
       firebaseUrl:url,
       firebasePath:path,
-      rewriteModel:$('rewriteModel').value.trim()||'gemini-3.7-flash',
+      rewriteModel:currentTextModel($('rewriteModel').value),
       ttsModel:$('ttsModel')?.value||'gemini-3.8-flash-tts',
       kieModel:selectedKieModel(),
       customVoices,
@@ -1515,8 +1517,8 @@ details.advanced summary{cursor:pointer;font-weight:850;color:#315477}
   }
   // Text/transcription models (Dec 2026). Gemini 2.x is closed to new users, so it is
   // never used as a fallback. A user-configured model is tried first unless it is 2.x.
-  const TEXT_MODELS=['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.7-flash'];
-  const AUDIO_MODELS=['gemini-3.6-flash','gemini-3.7-flash','gemini-3.5-flash-lite'];
+  const TEXT_MODELS=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
+  const AUDIO_MODELS=['gemini-3.8-flash','gemini-3.7-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
   const noThinkingConfig=new Set();
   function thinkingFor(model){
     if(noThinkingConfig.has(model)||!/^gemini-3/.test(model))return null;
@@ -1527,8 +1529,8 @@ details.advanced summary{cursor:pointer;font-weight:850;color:#315477}
   }
   async function voiceTextRequest(parts, temperature=0.2, options={}){
     const audio=parts.some(p=>p.inlineData), signal=options.signal;
-    let configured=$('rewriteModel').value.trim();
-    if(/^gemini-(1|2)\./.test(configured)){configured='gemini-3.7-flash';$('rewriteModel').value=configured;try{saveLocal()}catch(e){}}
+    let configured=currentTextModel($('rewriteModel').value);
+    if(configured!==$('rewriteModel').value.trim()){$('rewriteModel').value=configured;try{saveLocal()}catch(e){}}
     const models=[...new Set([...(configured?[configured]:[]),...(audio?AUDIO_MODELS:TEXT_MODELS)])];
     options.onProgress?.('Đang kiểm tra kết nối API');
     const pool=await runVoiceAttempt(()=>ensureKeys(),12000,signal);
